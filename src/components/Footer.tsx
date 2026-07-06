@@ -6,7 +6,7 @@ export const Footer = () => {
       <div className="container mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div>
-            <h3 className="font-display text-lg font-semibold mb-3">ChicCommerce</h3>
+            <h3 className="font-display text-lg font-semibold mb-3">nomadE-COM</h3>
             <p className="text-sm text-muted-foreground max-w-xs">
               Curated fashion for the modern individual. Quality meets style in every piece.
             </p>
@@ -29,7 +29,7 @@ export const Footer = () => {
           </div>
         </div>
         <div className="mt-10 pt-6 border-t text-center">
-          <p className="text-xs text-muted-foreground">© 2026 ChicCommerce. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground">© 2026 NomadCommerce. All rights reserved.</p>
         </div>
       </div>
     </footer>
