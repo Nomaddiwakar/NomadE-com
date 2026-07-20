@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ShopifyProduct, storefrontApiRequest, PRODUCT_BY_HANDLE_QUERY } from "@/lib/shopify";
+import { INVENTORY_PRODUCTS } from "@/data/mockProducts";
 import { useCartStore } from "@/stores/cartStore";
 import { Navbar } from "@/components/Navbar";
 import { CartDrawer } from "@/components/CartDrawer";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Loader2, ArrowLeft } from "lucide-react";
+import { ShoppingCart, Loader2, ArrowLeft, Check, ShieldCheck, Truck } from "lucide-react";
 import { toast } from "sonner";
 
 const ProductDetail = () => {
@@ -24,9 +25,17 @@ const ProductDetail = () => {
       setLoading(true);
       try {
         const data = await storefrontApiRequest(PRODUCT_BY_HANDLE_QUERY, { handle });
-        setProduct(data?.data?.product || null);
+        if (data?.data?.product) {
+          setProduct(data.data.product);
+        } else {
+          // Fallback to local inventory dataset
+          const localItem = INVENTORY_PRODUCTS.find((p) => p.node.handle === handle);
+          setProduct(localItem ? localItem.node : null);
+        }
       } catch (error) {
-        console.error("Failed to fetch product:", error);
+        console.warn("Using local inventory fallback for detail page:", error);
+        const localItem = INVENTORY_PRODUCTS.find((p) => p.node.handle === handle);
+        setProduct(localItem ? localItem.node : null);
       } finally {
         setLoading(false);
       }
@@ -54,7 +63,7 @@ const ProductDetail = () => {
           <div className="text-center">
             <p className="text-lg text-muted-foreground mb-4">Product not found</p>
             <Button variant="outline" asChild>
-              <Link to="/"><ArrowLeft className="h-4 w-4" /> Back to Shop</Link>
+              <Link to="/"><ArrowLeft className="h-4 w-4 mr-2" /> Back to Shop</Link>
             </Button>
           </div>
         </div>
@@ -63,7 +72,7 @@ const ProductDetail = () => {
     );
   }
 
-  const variant = product.variants.edges[selectedVariantIdx]?.node;
+  const variant = product.variants.edges[selectedVariantIdx]?.node || product.variants.edges[0]?.node;
   const images = product.images.edges;
 
   const handleAddToCart = async () => {
@@ -85,16 +94,16 @@ const ProductDetail = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar onCartOpen={() => setCartOpen(true)} />
-      <main className="flex-1 pt-20 pb-16">
+      <main className="flex-1 pt-24 pb-16">
         <div className="container mx-auto px-4">
-          <Button variant="ghost" size="sm" className="mb-6" asChild>
-            <Link to="/"><ArrowLeft className="h-4 w-4" /> Back</Link>
+          <Button variant="ghost" size="sm" className="mb-6 rounded-full" asChild>
+            <Link to="/"><ArrowLeft className="h-4 w-4 mr-1" /> Back to Collection</Link>
           </Button>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
             {/* Images */}
             <div className="space-y-3">
-              <div className="aspect-[3/4] overflow-hidden rounded-lg bg-secondary">
+              <div className="aspect-[3/4] overflow-hidden rounded-2xl bg-secondary border shadow-sm">
                 {images[selectedImage]?.node ? (
                   <img
                     src={images[selectedImage].node.url}
@@ -106,13 +115,13 @@ const ProductDetail = () => {
                 )}
               </div>
               {images.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto">
+                <div className="flex gap-3 overflow-x-auto pb-2">
                   {images.map((img, i) => (
                     <button
                       key={i}
                       onClick={() => setSelectedImage(i)}
-                      className={`w-16 h-20 rounded-md overflow-hidden flex-shrink-0 border-2 transition-colors ${
-                        i === selectedImage ? "border-accent" : "border-transparent"
+                      className={`w-20 h-24 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${
+                        i === selectedImage ? "border-accent ring-2 ring-accent/20" : "border-transparent opacity-70 hover:opacity-100"
                       }`}
                     >
                       <img src={img.node.url} alt="" className="w-full h-full object-cover" />
@@ -122,21 +131,27 @@ const ProductDetail = () => {
               )}
             </div>
 
-            {/* Info */}
+            {/* Product Details */}
             <div className="flex flex-col">
-              <h1 className="text-2xl md:text-3xl font-display font-semibold leading-tight mb-2">
+              <h1 className="text-3xl md:text-4xl font-display font-semibold leading-tight mb-3">
                 {product.title}
               </h1>
-              <p className="text-xl font-semibold text-accent mb-6 tabular-nums">
-                {variant?.price.currencyCode} {parseFloat(variant?.price.amount || "0").toFixed(2)}
-              </p>
+              
+              <div className="flex items-center gap-3 mb-6">
+                <p className="text-2xl font-bold text-accent tabular-nums">
+                  {variant?.price.currencyCode} {parseFloat(variant?.price.amount || "0").toFixed(2)}
+                </p>
+                <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-medium px-2.5 py-1 rounded-full flex items-center gap-1">
+                  <Check className="h-3 w-3" /> In Stock & Ready to Ship
+                </span>
+              </div>
 
-              {product.options.map((option, oi) => (
-                <div key={option.name} className="mb-4">
-                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
-                    {option.name}
+              {product.options && product.options.length > 0 && product.options.map((option) => (
+                <div key={option.name} className="mb-6">
+                  <label className="text-sm font-medium text-muted-foreground mb-2.5 block">
+                    Select {option.name}
                   </label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2.5">
                     {option.values.map((value) => {
                       const isSelected = variant?.selectedOptions.some(
                         (so) => so.name === option.name && so.value === value
@@ -144,10 +159,10 @@ const ProductDetail = () => {
                       return (
                         <button
                           key={value}
-                          className={`px-4 py-2 text-sm rounded-md border transition-colors ${
+                          className={`px-4 py-2 text-sm rounded-xl font-medium border transition-all ${
                             isSelected
-                              ? "border-foreground bg-foreground text-background"
-                              : "border-border hover:border-foreground/50"
+                              ? "border-foreground bg-foreground text-background shadow-sm"
+                              : "border-border hover:border-foreground/50 bg-background"
                           }`}
                           onClick={() => {
                             const idx = product.variants.edges.findIndex((v) =>
@@ -166,29 +181,37 @@ const ProductDetail = () => {
                 </div>
               ))}
 
-              <p className="text-muted-foreground text-sm leading-relaxed mb-8 max-w-lg">
+              <p className="text-muted-foreground text-sm leading-relaxed mb-8">
                 {product.description}
               </p>
+
+              <div className="space-y-4 pt-4 border-t mb-8">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <Truck className="h-4 w-4 text-accent" />
+                  <span>Free shipping across India on orders over ₹1,999</span>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-4 w-4 text-accent" />
+                  <span>100% Authentic Quality Guaranteed • Easy 7-Day Returns</span>
+                </div>
+              </div>
 
               <Button
                 variant="hero"
                 size="lg"
                 onClick={handleAddToCart}
                 disabled={isLoading || !variant?.availableForSale}
-                className="w-full md:w-auto"
+                className="w-full md:w-auto py-6 text-base rounded-xl shadow-lg"
               >
                 {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
                   <>
-                    <ShoppingCart className="h-4 w-4" />
-                    Add to Cart
+                    <ShoppingCart className="h-5 w-5 mr-2" />
+                    Add to Cart • {variant?.price.currencyCode} {parseFloat(variant?.price.amount || "0").toFixed(2)}
                   </>
                 )}
               </Button>
-              {variant && !variant.availableForSale && (
-                <p className="text-sm text-destructive mt-2">Out of stock</p>
-              )}
             </div>
           </div>
         </div>

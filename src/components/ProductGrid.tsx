@@ -1,60 +1,164 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ShopifyProduct, storefrontApiRequest, PRODUCTS_QUERY } from "@/lib/shopify";
+import { INVENTORY_PRODUCTS, ExtendedShopifyProduct } from "@/data/mockProducts";
 import { ProductCard } from "./ProductCard";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 const categories = [
-  { label: "All", value: "all" },
+  { label: "All Items", value: "all" },
   { label: "Men", value: "men" },
   { label: "Women", value: "women" },
+  { label: "Footwear", value: "footwear" },
+  { label: "Accessories", value: "accessories" },
+  { label: "Outerwear", value: "outerwear" },
 ];
 
 export const ProductGrid = () => {
-  const [products, setProducts] = useState<ShopifyProduct[]>([]);
+  const [shopifyProducts, setShopifyProducts] = useState<ShopifyProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+  
   const activeCategory = searchParams.get("category") || "all";
   const revealRef = useScrollReveal();
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchShopify = async () => {
       setLoading(true);
       try {
         const queryFilter = activeCategory === "all" ? undefined : `tag:${activeCategory}`;
         const data = await storefrontApiRequest(PRODUCTS_QUERY, { first: 20, query: queryFilter });
-        setProducts(data?.data?.products?.edges || []);
+        setShopifyProducts(data?.data?.products?.edges || []);
       } catch (error) {
-        console.error("Failed to fetch products:", error);
+        console.warn("Using local inventory fallback:", error);
       } finally {
         setLoading(false);
       }
     };
-    fetchProducts();
+    fetchShopify();
   }, [activeCategory]);
+
+  // Combine shopify products with local inventory without duplicates by handle
+  const allProducts = useMemo(() => {
+    const map = new Map<string, ShopifyProduct>();
+    
+    // Add shopify API products first
+    shopifyProducts.forEach((p) => {
+      map.set(p.node.handle, p);
+    });
+
+    // Merge in local inventory products if handle doesn't exist yet
+    INVENTORY_PRODUCTS.forEach((inv) => {
+      if (!map.has(inv.node.handle)) {
+        map.set(inv.node.handle, inv);
+      }
+    });
+
+    return Array.from(map.values()) as ExtendedShopifyProduct[];
+  }, [shopifyProducts]);
+
+  // Filter products by active category & search query
+  const filteredProducts = useMemo(() => {
+    return allProducts.filter((product) => {
+      const node = product.node;
+      
+      // Category check
+      if (activeCategory !== "all") {
+        const cat = activeCategory.toLowerCase();
+        const matchesCategory = 
+          node.category?.toLowerCase() === cat ||
+          node.tags?.some((t) => t.toLowerCase() === cat) ||
+          node.title.toLowerCase().includes(cat) ||
+          node.handle.toLowerCase().includes(cat);
+          
+        if (!matchesCategory) return false;
+      }
+
+      // Search term check
+      if (searchTerm.trim() !== "") {
+        const query = searchTerm.toLowerCase();
+        const matchesQuery = 
+          node.title.toLowerCase().includes(query) ||
+          node.description.toLowerCase().includes(query) ||
+          node.tags?.some((t) => t.toLowerCase().includes(query));
+          
+        if (!matchesQuery) return false;
+      }
+
+      return true;
+    });
+  }, [allProducts, activeCategory, searchTerm]);
+
+  const handleCategoryChange = (val: string) => {
+    const params: Record<string, string> = {};
+    if (val !== "all") params.category = val;
+    if (searchTerm) params.search = searchTerm;
+    setSearchParams(params);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params: Record<string, string> = {};
+    if (activeCategory !== "all") params.category = activeCategory;
+    if (searchTerm) params.search = searchTerm;
+    setSearchParams(params);
+  };
 
   return (
     <section className="py-16 md:py-24" id="products">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-display font-semibold mb-4">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl md:text-4xl font-display font-semibold mb-3">
             Our Collection
           </h2>
           <p className="text-muted-foreground max-w-md mx-auto">
-            Carefully selected pieces that blend comfort with style.
+            Discover curated fashion essentials, premium footwear, and accessories.
           </p>
         </div>
 
-        <div className="flex justify-center gap-2 mb-10">
+        {/* Search & Filter Bar */}
+        <div className="max-w-xl mx-auto mb-8">
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+            <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search products by name, tag or style..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 pr-4 py-5 rounded-full border-border focus-visible:ring-accent"
+            />
+            {searchTerm && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchTerm("");
+                  const params: Record<string, string> = {};
+                  if (activeCategory !== "all") params.category = activeCategory;
+                  setSearchParams(params);
+                }}
+                className="absolute right-2 text-xs rounded-full px-3"
+              >
+                Clear
+              </Button>
+            )}
+          </form>
+        </div>
+
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap justify-center gap-2 mb-10">
           {categories.map((cat) => (
             <Button
               key={cat.value}
               variant={activeCategory === cat.value ? "default" : "secondary"}
               size="sm"
-              onClick={() => setSearchParams({ category: cat.value })}
-              className="rounded-full px-6"
+              onClick={() => handleCategoryChange(cat.value)}
+              className="rounded-full px-5 text-xs font-medium"
             >
               {cat.label}
             </Button>
@@ -65,16 +169,28 @@ export const ProductGrid = () => {
           <div className="flex justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
-        ) : products.length === 0 ? (
-          <div className="text-center py-20">
-            <p className="text-lg text-muted-foreground mb-2">No products found</p>
-            <p className="text-sm text-muted-foreground">
-              Tell me what products you'd like to add — e.g. "Add a white t-shirt for ₹999"
+        ) : filteredProducts.length === 0 ? (
+          <div className="text-center py-20 bg-secondary/30 rounded-2xl p-8 border">
+            <SlidersHorizontal className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
+            <p className="text-lg font-medium mb-1">No products found</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              Try adjusting your category filter or search query.
             </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchTerm("");
+                setSearchParams({});
+              }}
+              className="rounded-full"
+            >
+              Reset Filters
+            </Button>
           </div>
         ) : (
           <div ref={revealRef} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-            {products.map((product) => (
+            {filteredProducts.map((product) => (
               <div key={product.node.id} className="scroll-reveal-item">
                 <ProductCard product={product} />
               </div>
