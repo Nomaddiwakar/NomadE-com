@@ -5,7 +5,7 @@ import { INVENTORY_PRODUCTS, ExtendedShopifyProduct } from "@/data/mockProducts"
 import { ProductCard } from "./ProductCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Search, SlidersHorizontal } from "lucide-react";
+import { Loader2, Search, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 const categories = [
@@ -15,6 +15,8 @@ const categories = [
   { label: "Footwear", value: "footwear" },
   { label: "Accessories", value: "accessories" },
   { label: "Outerwear", value: "outerwear" },
+  { label: "Activewear", value: "activewear" },
+  { label: "Ethnic", value: "ethnic" },
 ];
 
 export const ProductGrid = () => {
@@ -22,6 +24,7 @@ export const ProductGrid = () => {
   const [loading, setLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc">("featured");
   
   const activeCategory = searchParams.get("category") || "all";
   const revealRef = useScrollReveal();
@@ -61,9 +64,9 @@ export const ProductGrid = () => {
     return Array.from(map.values()) as ExtendedShopifyProduct[];
   }, [shopifyProducts]);
 
-  // Filter products by active category & search query
+  // Filter & Sort products
   const filteredProducts = useMemo(() => {
-    return allProducts.filter((product) => {
+    let result = allProducts.filter((product) => {
       const node = product.node;
       
       // Category check
@@ -91,7 +94,16 @@ export const ProductGrid = () => {
 
       return true;
     });
-  }, [allProducts, activeCategory, searchTerm]);
+
+    // Apply Sorting
+    if (sortBy === "price-asc") {
+      result.sort((a, b) => parseFloat(a.node.priceRange.minVariantPrice.amount) - parseFloat(b.node.priceRange.minVariantPrice.amount));
+    } else if (sortBy === "price-desc") {
+      result.sort((a, b) => parseFloat(b.node.priceRange.minVariantPrice.amount) - parseFloat(a.node.priceRange.minVariantPrice.amount));
+    }
+
+    return result;
+  }, [allProducts, activeCategory, searchTerm, sortBy]);
 
   const handleCategoryChange = (val: string) => {
     const params: Record<string, string> = {};
@@ -115,21 +127,21 @@ export const ProductGrid = () => {
           <h2 className="text-3xl md:text-4xl font-display font-semibold mb-3">
             Our Collection
           </h2>
-          <p className="text-muted-foreground max-w-md mx-auto">
-            Discover curated fashion essentials, premium footwear, and accessories.
+          <p className="text-muted-foreground max-w-md mx-auto text-sm">
+            Discover 28+ curated fashion essentials, ethnic attire, performance footwear, and accessories.
           </p>
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="max-w-xl mx-auto mb-8">
-          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+        {/* Search & Sort Controls */}
+        <div className="max-w-2xl mx-auto mb-8 flex flex-col sm:flex-row gap-3 items-center">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 w-full">
             <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
-              placeholder="Search products by name, tag or style..."
+              placeholder="Search catalog by name, tag or style..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 pr-4 py-5 rounded-full border-border focus-visible:ring-accent"
+              className="pl-10 pr-4 py-5 rounded-full border-border focus-visible:ring-accent text-xs"
             />
             {searchTerm && (
               <Button
@@ -148,10 +160,24 @@ export const ProductGrid = () => {
               </Button>
             )}
           </form>
+
+          {/* Sort Dropdown */}
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <ArrowUpDown className="h-4 w-4 text-muted-foreground hidden sm:block" />
+            <select
+              value={sortBy}
+              onChange={(e: any) => setSortBy(e.target.value)}
+              className="h-10 rounded-full border border-input bg-background px-4 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-accent w-full sm:w-auto"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+          </div>
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex flex-wrap justify-center gap-2 mb-10">
+        <div className="flex flex-wrap justify-center gap-2 mb-8">
           {categories.map((cat) => (
             <Button
               key={cat.value}
@@ -163,6 +189,12 @@ export const ProductGrid = () => {
               {cat.label}
             </Button>
           ))}
+        </div>
+
+        {/* Result Counter */}
+        <div className="flex justify-between items-center text-xs text-muted-foreground mb-6 border-b pb-3">
+          <span>Showing <strong className="text-foreground">{filteredProducts.length}</strong> items</span>
+          {activeCategory !== "all" && <span className="capitalize font-medium">Category: {activeCategory}</span>}
         </div>
 
         {loading ? (

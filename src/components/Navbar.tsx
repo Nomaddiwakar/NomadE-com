@@ -52,7 +52,7 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
               nomadE-COM
             </Link>
 
-            <div className="hidden lg:flex items-center gap-7">
+            <div className="hidden xl:flex items-center gap-6">
               <Link to="/?category=all#products" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider">
                 All
               </Link>
@@ -71,6 +71,12 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
               <Link to="/?category=outerwear#products" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider">
                 Outerwear
               </Link>
+              <Link to="/?category=activewear#products" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider">
+                Activewear
+              </Link>
+              <Link to="/?category=ethnic#products" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider">
+                Ethnic
+              </Link>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -78,7 +84,7 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
                 <form onSubmit={handleNavSearchSubmit} className="relative flex items-center animate-fade-in">
                   <Input
                     type="text"
-                    placeholder="Search catalog..."
+                    placeholder="Search 28+ items..."
                     value={navSearch}
                     onChange={(e) => setNavSearch(e.target.value)}
                     className="h-9 w-40 sm:w-56 text-xs rounded-full pl-3 pr-8"
@@ -129,7 +135,7 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden"
+                className="xl:hidden"
                 onClick={() => setMobileOpen(!mobileOpen)}
               >
                 {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -138,7 +144,7 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
           </div>
 
           {mobileOpen && (
-            <div className="lg:hidden pb-4 pt-2 border-t mt-2 animate-fade-in-up">
+            <div className="xl:hidden pb-4 pt-2 border-t mt-2 animate-fade-in-up">
               <div className="grid grid-cols-2 gap-2">
                 <Link to="/?category=all#products" onClick={() => setMobileOpen(false)} className="px-3 py-2 text-xs font-semibold uppercase text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors">
                   All
@@ -157,6 +163,12 @@ export const Navbar = ({ onCartOpen }: NavbarProps) => {
                 </Link>
                 <Link to="/?category=outerwear#products" onClick={() => setMobileOpen(false)} className="px-3 py-2 text-xs font-semibold uppercase text-muted-foreground hover:text-foreground rounded-md hover:bg-secondary transition-colors">
                   Outerwear
+                </Link>
+                <Link to="/?category=activewear#products" onClick={() => setMobileOpen(false)} className="px-3 py-2 text-xs font-semibold uppercase text-muted-foreground hover:text-foreground rounded-md hover:bg-secondary transition-colors">
+                  Activewear
+                </Link>
+                <Link to="/?category=ethnic#products" onClick={() => setMobileOpen(false)} className="px-3 py-2 text-xs font-semibold uppercase text-muted-foreground hover:text-foreground rounded-md hover:bg-secondary transition-colors">
+                  Ethnic
                 </Link>
               </div>
             </div>
