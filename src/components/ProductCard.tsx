@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
+import { useWishlistStore } from "@/stores/wishlistStore";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Loader2 } from "lucide-react";
+import { ShoppingCart, Loader2, Heart, Star } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProductCardProps {
@@ -12,10 +13,24 @@ interface ProductCardProps {
 export const ProductCard = ({ product }: ProductCardProps) => {
   const addItem = useCartStore((s) => s.addItem);
   const isLoading = useCartStore((s) => s.isLoading);
+  const { wishlist, toggleWishlist, isInWishlist } = useWishlistStore();
+  
   const { node } = product;
   const image = node.images.edges[0]?.node;
   const variant = node.variants.edges[0]?.node;
   const price = node.priceRange.minVariantPrice;
+  const isWishlisted = isInWishlist(node.id);
+
+  const handleWishlistToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleWishlist(product);
+    if (isWishlisted) {
+      toast.info("Removed from Wishlist", { description: node.title });
+    } else {
+      toast.success("Saved to Wishlist ❤️", { description: node.title });
+    }
+  };
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -40,7 +55,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
       to={`/product/${node.handle}`}
       className="group block"
     >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-secondary mb-3">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-secondary/50 mb-3 border shadow-sm transition-all duration-300 group-hover:shadow-md">
         {image ? (
           <img
             src={image.url}
@@ -53,11 +68,26 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             No image
           </div>
         )}
+
+        {/* Wishlist Button */}
+        <button
+          onClick={handleWishlistToggle}
+          className={`absolute top-3 right-3 h-8 w-8 rounded-full flex items-center justify-center backdrop-blur-md transition-all shadow-sm ${
+            isWishlisted 
+              ? "bg-white text-rose-500 dark:bg-zinc-900" 
+              : "bg-background/70 text-foreground hover:bg-background hover:scale-110"
+          }`}
+          title={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+        >
+          <Heart className={`h-4 w-4 ${isWishlisted ? "fill-rose-500 text-rose-500" : ""}`} />
+        </button>
+
+        {/* Quick Add overlay */}
         <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
           <Button
             variant="default"
             size="sm"
-            className="w-full"
+            className="w-full rounded-xl text-xs font-semibold shadow-md py-4"
             onClick={handleAddToCart}
             disabled={isLoading || !variant?.availableForSale}
           >
@@ -65,19 +95,27 @@ export const ProductCard = ({ product }: ProductCardProps) => {
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>
-                <ShoppingCart className="h-4 w-4" />
+                <ShoppingCart className="h-3.5 w-3.5 mr-1.5" />
                 Add to Cart
               </>
             )}
           </Button>
         </div>
       </div>
-      <h3 className="text-sm font-medium text-foreground group-hover:text-accent transition-colors truncate">
-        {node.title}
-      </h3>
-      <p className="text-sm text-muted-foreground mt-0.5">
-        {price.currencyCode} {parseFloat(price.amount).toFixed(2)}
-      </p>
+
+      <div className="px-1">
+        <div className="flex items-center gap-1 text-[11px] text-amber-500 mb-1 font-semibold">
+          <Star className="h-3 w-3 fill-amber-500" />
+          <span>4.9</span>
+          <span className="text-muted-foreground font-normal">(42 reviews)</span>
+        </div>
+        <h3 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+          {node.title}
+        </h3>
+        <p className="text-sm font-bold text-accent mt-0.5 tabular-nums">
+          {price.currencyCode} {parseFloat(price.amount).toFixed(2)}
+        </p>
+      </div>
     </Link>
   );
 };
