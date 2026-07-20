@@ -8,7 +8,7 @@ Unlike traditional e-commerce applications, this project **does not use a custom
 
 ## 🚀 Live Demo
 
-🔗 **Live Website:** https://your-live-demo-link.vercel.app
+🔗 **Live Website:** [https://your-live-demo-link.vercel.app](https://chic-commerce-zeta.vercel.app/)
 
 ---
 
